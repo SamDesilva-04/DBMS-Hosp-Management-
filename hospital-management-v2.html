@@ -1,0 +1,734 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>MediCore — Hospital Management</title>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #0d1117; --surface: #161b22; --surface2: #1c2330; --border: #30363d;
+      --accent: #2dd4bf; --accent2: #0ea5e9; --danger: #f87171; --success: #4ade80;
+      --warn: #fbbf24; --text: #e6edf3; --muted: #7d8590; --radius: 10px;
+      --sql-bg: #0a0e14; --sql-green: #57e389; --sql-blue: #78b9ff;
+      --sql-yellow: #ffd757; --sql-red: #ff7b7b; --sql-purple: #c882ff;
+    }
+    body { font-family: 'DM Sans', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; display: flex; }
+    .sidebar { width: 220px; background: var(--surface); border-right: 1px solid var(--border); display: flex; flex-direction: column; padding: 24px 0; flex-shrink: 0; }
+    .logo { font-family: 'Syne', sans-serif; font-weight: 800; font-size: 20px; color: var(--accent); padding: 0 20px 28px; letter-spacing: -0.5px; }
+    .logo span { color: var(--text); }
+    .nav-item { display: flex; align-items: center; gap: 10px; padding: 11px 20px; cursor: pointer; font-size: 14px; color: var(--muted); border-left: 3px solid transparent; transition: all 0.15s; user-select: none; }
+    .nav-item:hover { color: var(--text); background: var(--surface2); }
+    .nav-item.active { color: var(--accent); border-left-color: var(--accent); background: var(--surface2); font-weight: 500; }
+    .sidebar-bottom { margin-top: auto; padding: 16px 20px; }
+    .db-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--success); display: inline-block; animation: pulse 2s infinite; }
+    @keyframes pulse { 0%,100%{opacity:1}50%{opacity:.4} }
+    .main { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+    .topbar { background: var(--surface); border-bottom: 1px solid var(--border); padding: 16px 28px; display: flex; justify-content: space-between; align-items: center; }
+    .topbar h1 { font-family: 'Syne', sans-serif; font-size: 20px; font-weight: 700; }
+    .topbar-right { display: flex; align-items: center; gap: 14px; }
+    .badge { background: var(--accent); color: var(--bg); font-size: 11px; padding: 3px 10px; border-radius: 20px; font-weight: 600; }
+    .content { flex: 1; overflow-y: auto; padding: 28px; }
+    .page { display: none; } .page.active { display: block; }
+    .stats-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 28px; }
+    .stat-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; }
+    .stat-label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
+    .stat-value { font-family: 'Syne', sans-serif; font-size: 34px; font-weight: 700; margin: 6px 0 4px; }
+    .stat-sql { font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--muted); }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; margin-bottom: 20px; }
+    .card-header { padding: 16px 20px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+    .card-title { font-family: 'Syne', sans-serif; font-size: 15px; font-weight: 700; }
+    .btn { padding: 8px 16px; border-radius: 6px; border: none; cursor: pointer; font-family: 'DM Sans', sans-serif; font-size: 13px; font-weight: 500; transition: opacity 0.15s; }
+    .btn:hover { opacity: 0.85; }
+    .btn-primary { background: var(--accent); color: var(--bg); }
+    .btn-danger { background: var(--danger); color: #fff; }
+    .btn-ghost { background: var(--surface2); color: var(--text); border: 1px solid var(--border); }
+    .btn-sm { padding: 5px 10px; font-size: 12px; }
+    table { width: 100%; border-collapse: collapse; }
+    th { text-align: left; padding: 12px 16px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--muted); border-bottom: 1px solid var(--border); font-weight: 500; }
+    td { padding: 13px 16px; font-size: 13px; border-bottom: 1px solid var(--border); }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: var(--surface2); }
+    .empty-row td { text-align: center; color: var(--muted); padding: 40px; }
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; padding: 20px; }
+    .form-group { display: flex; flex-direction: column; gap: 6px; }
+    .form-group.full { grid-column: 1 / -1; }
+    label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; }
+    input, select, textarea { background: var(--bg); border: 1px solid var(--border); color: var(--text); border-radius: 6px; padding: 9px 12px; font-size: 13px; font-family: 'DM Sans', sans-serif; outline: none; transition: border-color 0.15s; }
+    input:focus, select:focus, textarea:focus { border-color: var(--accent); }
+    textarea { resize: vertical; min-height: 70px; }
+    .form-actions { grid-column: 1 / -1; display: flex; gap: 10px; justify-content: flex-end; margin-top: 4px; }
+    .tag { display: inline-block; padding: 3px 9px; border-radius: 20px; font-size: 11px; font-weight: 600; }
+    .tag-green { background: rgba(74,222,128,0.15); color: var(--success); }
+    .tag-blue { background: rgba(14,165,233,0.15); color: var(--accent2); }
+    .tag-red { background: rgba(248,113,113,0.15); color: var(--danger); }
+    .tag-yellow { background: rgba(251,191,36,0.15); color: var(--warn); }
+    .tag-teal { background: rgba(45,212,191,0.15); color: var(--accent); }
+    .modal-backdrop { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.65); z-index: 100; align-items: center; justify-content: center; }
+    .modal-backdrop.open { display: flex; }
+    .modal { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; width: 560px; max-width: 95vw; max-height: 90vh; overflow-y: auto; }
+    .modal-header { padding: 18px 20px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+    .modal-title { font-family: 'Syne', sans-serif; font-weight: 700; font-size: 16px; }
+    .modal-close { background: none; border: none; color: var(--muted); font-size: 20px; cursor: pointer; }
+    #toast { position: fixed; bottom: 24px; right: 24px; background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; padding: 12px 18px; font-size: 13px; z-index: 200; transform: translateY(80px); opacity: 0; transition: all 0.25s; }
+    #toast.show { transform: translateY(0); opacity: 1; }
+    .info-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+
+    /* SQL CONSOLE */
+    .sql-console { background: var(--sql-bg); border: 1px solid #1e2d40; border-radius: var(--radius); }
+    .sql-console-header { padding: 14px 18px; border-bottom: 1px solid #1e2d40; display: flex; justify-content: space-between; align-items: center; }
+    .sql-console-title { font-size: 12px; color: var(--sql-green); font-family: 'JetBrains Mono', monospace; font-weight: 500; letter-spacing: 1px; }
+    .sql-tabs { display: flex; border-bottom: 1px solid #1e2d40; }
+    .sql-tab { padding: 9px 18px; font-size: 12px; font-family: 'JetBrains Mono', monospace; cursor: pointer; color: var(--muted); border-right: 1px solid #1e2d40; transition: all 0.15s; }
+    .sql-tab:hover { color: var(--text); background: #0e1520; }
+    .sql-tab.active { color: var(--sql-green); background: #0e1520; border-bottom: 2px solid var(--sql-green); }
+    .sql-editor-area { padding: 16px 18px; }
+    .sql-editor { background: transparent; border: none; color: var(--sql-blue); font-family: 'JetBrains Mono', monospace; font-size: 13px; line-height: 1.7; width: 100%; min-height: 130px; resize: vertical; outline: none; }
+    .sql-editor::placeholder { color: #2a3a4a; }
+    .quick-queries { padding: 10px 18px; border-top: 1px solid #1e2d40; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .quick-btn { background: #0e1520; border: 1px solid #1e2d40; color: var(--sql-blue); font-family: 'JetBrains Mono', monospace; font-size: 11px; padding: 5px 12px; border-radius: 4px; cursor: pointer; transition: all 0.15s; }
+    .quick-btn:hover { border-color: var(--sql-green); color: var(--sql-green); }
+    .sql-run-bar { padding: 10px 18px; border-top: 1px solid #1e2d40; display: flex; align-items: center; gap: 10px; }
+    .btn-run { background: var(--sql-green); color: #0a0e14; font-family: 'JetBrains Mono', monospace; font-size: 12px; padding: 6px 18px; border-radius: 4px; border: none; cursor: pointer; font-weight: 600; }
+    .btn-run:hover { opacity: 0.85; }
+    .sql-log { padding: 12px 18px; border-top: 1px solid #1e2d40; max-height: 360px; overflow-y: auto; }
+    .sql-log-entry { margin-bottom: 14px; border-left: 2px solid #1e2d40; padding-left: 12px; }
+    .sql-log-entry.ok { border-left-color: var(--sql-green); }
+    .sql-log-entry.err { border-left-color: var(--sql-red); }
+    .sql-log-entry.info { border-left-color: var(--sql-blue); }
+    .sql-log-meta { font-size: 11px; color: var(--muted); margin-bottom: 4px; font-family: 'JetBrains Mono', monospace; }
+    .sql-log-query { font-size: 12px; color: var(--sql-yellow); white-space: pre-wrap; word-break: break-word; font-family: 'JetBrains Mono', monospace; }
+    .sql-log-ok { color: var(--sql-green); font-size: 12px; font-family: 'JetBrains Mono', monospace; margin-top: 5px; }
+    .sql-log-err { color: var(--sql-red); font-size: 12px; font-family: 'JetBrains Mono', monospace; margin-top: 5px; }
+    .sql-result-table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 12px; font-family: 'JetBrains Mono', monospace; }
+    .sql-result-table th { background: #0e1520; color: var(--sql-blue); padding: 6px 10px; text-align: left; border: 1px solid #1e2d40; font-size: 11px; }
+    .sql-result-table td { color: var(--sql-green); padding: 6px 10px; border: 1px solid #1e2d40; }
+    .sql-result-table tr:hover td { background: #0e1520; }
+    .sql-rows-count { font-size: 11px; color: var(--muted); margin-top: 6px; font-family: 'JetBrains Mono', monospace; }
+    .sql-tab-content { display: none; }
+    .sql-tab-content.active { display: block; }
+    .schema-view { padding: 20px; font-family: 'JetBrains Mono', monospace; font-size: 12px; line-height: 1.9; }
+    .kw { color: var(--sql-purple); } .dt { color: var(--sql-yellow); } .cm { color: var(--muted); }
+  </style>
+</head>
+<body>
+
+<nav class="sidebar">
+  <div class="logo">Medi<span>Core</span></div>
+  <div class="nav-item active" onclick="showPage('dashboard',this)"><span>🏥</span> Dashboard</div>
+  <div class="nav-item" onclick="showPage('patients',this)"><span>👤</span> Patients</div>
+  <div class="nav-item" onclick="showPage('appointments',this)"><span>📅</span> Appointments</div>
+  <div class="nav-item" onclick="showPage('billing',this)"><span>💳</span> Billing</div>
+  <div class="nav-item" onclick="showPage('sqlconsole',this)"><span>🖥️</span> SQL Console</div>
+  <div class="sidebar-bottom">
+    <div style="font-size:12px;color:var(--muted);display:flex;align-items:center;gap:7px;padding-bottom:8px;border-bottom:1px solid var(--border)">
+      <span class="db-dot"></span> Local DB Active
+    </div>
+    <div style="font-size:11px;color:var(--muted);margin-top:8px">MediCore v2.0 · Offline</div>
+  </div>
+</nav>
+
+<div class="main">
+  <div class="topbar">
+    <h1 id="page-title">Dashboard</h1>
+    <div class="topbar-right">
+      <span class="badge">OFFLINE</span>
+      <span style="font-size:13px;color:var(--muted)" id="current-date"></span>
+    </div>
+  </div>
+  <div class="content">
+
+    <!-- DASHBOARD -->
+    <div class="page active" id="page-dashboard">
+      <div class="stats-row">
+        <div class="stat-card">
+          <div class="stat-label">Total Patients</div>
+          <div class="stat-value" style="color:var(--accent)" id="stat-patients">0</div>
+          <div class="stat-sql" id="sql-stat-p">SELECT COUNT(*) FROM PATIENTS</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Today's Appointments</div>
+          <div class="stat-value" style="color:var(--accent2)" id="stat-appointments">0</div>
+          <div class="stat-sql">WHERE APPT_DATE = TRUNC(SYSDATE)</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Total Revenue</div>
+          <div class="stat-value" style="color:var(--success)" id="stat-revenue">₦0</div>
+          <div class="stat-sql">SUM(AMOUNT) WHERE STATUS='Paid'</div>
+        </div>
+      </div>
+      <div class="info-row">
+        <div class="card">
+          <div class="card-header"><span class="card-title">Recent Patients</span></div>
+          <table><thead><tr><th>Name</th><th>Blood</th><th>Registered</th></tr></thead>
+          <tbody id="dash-patients"><tr class="empty-row"><td colspan="3">No patients yet</td></tr></tbody></table>
+        </div>
+        <div class="card">
+          <div class="card-header"><span class="card-title">Upcoming Appointments</span></div>
+          <table><thead><tr><th>Patient</th><th>Date</th><th>Status</th></tr></thead>
+          <tbody id="dash-appointments"><tr class="empty-row"><td colspan="3">No appointments yet</td></tr></tbody></table>
+        </div>
+      </div>
+    </div>
+
+    <!-- PATIENTS -->
+    <div class="page" id="page-patients">
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">All Patients</span>
+          <button class="btn btn-primary" onclick="openModal('modal-patient')">+ Add Patient</button>
+        </div>
+        <table><thead><tr><th>ID</th><th>Name</th><th>Age</th><th>Gender</th><th>Blood</th><th>Phone</th><th>Actions</th></tr></thead>
+        <tbody id="patient-table"><tr class="empty-row"><td colspan="7">No patients yet</td></tr></tbody></table>
+      </div>
+    </div>
+
+    <!-- APPOINTMENTS -->
+    <div class="page" id="page-appointments">
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">All Appointments</span>
+          <button class="btn btn-primary" onclick="openModal('modal-appointment')">+ Schedule</button>
+        </div>
+        <table><thead><tr><th>ID</th><th>Patient</th><th>Doctor</th><th>Date & Time</th><th>Reason</th><th>Status</th><th>Actions</th></tr></thead>
+        <tbody id="appointment-table"><tr class="empty-row"><td colspan="7">No appointments yet</td></tr></tbody></table>
+      </div>
+    </div>
+
+    <!-- BILLING -->
+    <div class="page" id="page-billing">
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Invoices</span>
+          <button class="btn btn-primary" onclick="openModal('modal-bill')">+ New Invoice</button>
+        </div>
+        <table><thead><tr><th>Invoice #</th><th>Patient</th><th>Service</th><th>Amount</th><th>Date</th><th>Status</th><th>Actions</th></tr></thead>
+        <tbody id="bill-table"><tr class="empty-row"><td colspan="7">No invoices yet</td></tr></tbody></table>
+      </div>
+    </div>
+
+    <!-- SQL CONSOLE -->
+    <div class="page" id="page-sqlconsole">
+      <div class="sql-console">
+        <div class="sql-console-header">
+          <span class="sql-console-title">⬡ SQL Plus Console — MediCore DB</span>
+          <button class="quick-btn" onclick="clearLog()">Clear Log</button>
+        </div>
+        <div class="sql-tabs">
+          <div class="sql-tab active" onclick="switchTab('run',this)">▶ Run Query</div>
+          <div class="sql-tab" onclick="switchTab('schema',this)">📋 Schema</div>
+          <div class="sql-tab" onclick="switchTab('history',this)">🕒 History</div>
+        </div>
+
+        <!-- Run Query -->
+        <div class="sql-tab-content active" id="sqltab-run">
+          <div class="sql-editor-area">
+            <textarea class="sql-editor" id="sql-input" placeholder="-- Type your SQL here&#10;-- Example: SELECT * FROM PATIENTS&#10;SELECT * FROM PATIENTS ORDER BY REGISTERED_ON DESC"></textarea>
+          </div>
+          <div class="quick-queries">
+            <span style="font-size:11px;color:var(--muted);font-family:'JetBrains Mono',monospace">Quick:</span>
+            <button class="quick-btn" onclick="qry('SELECT * FROM PATIENTS ORDER BY REGISTERED_ON DESC')">All Patients</button>
+            <button class="quick-btn" onclick="qry('SELECT * FROM APPOINTMENTS ORDER BY APPT_DATE DESC')">All Appointments</button>
+            <button class="quick-btn" onclick="qry('SELECT * FROM BILLS ORDER BY BILL_DATE DESC')">All Bills</button>
+            <button class="quick-btn" onclick="qry('SELECT COUNT(*) AS TOTAL FROM PATIENTS')">Count Patients</button>
+            <button class="quick-btn" onclick="qry(&quot;SELECT STATUS, COUNT(*) AS COUNT, SUM(AMOUNT) AS TOTAL FROM BILLS GROUP BY STATUS&quot;)">Revenue Summary</button>
+            <button class="quick-btn" onclick="qry(&quot;SELECT * FROM BILLS WHERE STATUS = 'Pending'&quot;)">Pending Bills</button>
+            <button class="quick-btn" onclick="qry('DESCRIBE PATIENTS')">DESC PATIENTS</button>
+            <button class="quick-btn" onclick="qry('DESCRIBE APPOINTMENTS')">DESC APPOINTMENTS</button>
+          </div>
+          <div class="sql-run-bar">
+            <button class="btn-run" onclick="runQuery()">▶ Execute</button>
+            <span style="font-size:11px;color:var(--muted);font-family:'JetBrains Mono',monospace">Ctrl+Enter or click Execute</span>
+          </div>
+          <div class="sql-log" id="sql-log">
+            <div class="sql-log-entry info">
+              <div class="sql-log-meta">System · Ready</div>
+              <div class="sql-log-ok">Connected to LOCAL database. Tables: PATIENTS, APPOINTMENTS, BILLS.
+Supported: SELECT · UPDATE · DELETE · DESCRIBE</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Schema -->
+        <div class="sql-tab-content" id="sqltab-schema">
+          <div class="schema-view">
+<pre style="white-space:pre-wrap;color:var(--sql-blue)"><span class="cm">-- ================================================
+-- MEDICORE HMS · Oracle SQL Plus Schema
+-- ================================================</span>
+
+<span class="kw">CREATE SEQUENCE</span> seq_patients   <span class="kw">START WITH</span> 1 <span class="kw">INCREMENT BY</span> 1;
+<span class="kw">CREATE SEQUENCE</span> seq_appointments <span class="kw">START WITH</span> 1 <span class="kw">INCREMENT BY</span> 1;
+<span class="kw">CREATE SEQUENCE</span> seq_bills        <span class="kw">START WITH</span> 1 <span class="kw">INCREMENT BY</span> 1;
+
+<span class="kw">CREATE TABLE</span> PATIENTS (
+    PATIENT_ID    <span class="dt">VARCHAR2(10)</span>   <span class="kw">PRIMARY KEY</span>,
+    FIRST_NAME    <span class="dt">VARCHAR2(50)</span>   <span class="kw">NOT NULL</span>,
+    LAST_NAME     <span class="dt">VARCHAR2(50)</span>   <span class="kw">NOT NULL</span>,
+    DATE_OF_BIRTH <span class="dt">DATE</span>,
+    GENDER        <span class="dt">VARCHAR2(10)</span>,
+    BLOOD_TYPE    <span class="dt">VARCHAR2(5)</span>,
+    PHONE         <span class="dt">VARCHAR2(20)</span>,
+    ADDRESS       <span class="dt">VARCHAR2(255)</span>,
+    REGISTERED_ON <span class="dt">DATE</span>           <span class="kw">DEFAULT</span> SYSDATE
+);
+
+<span class="kw">CREATE TABLE</span> APPOINTMENTS (
+    APPT_ID       <span class="dt">VARCHAR2(10)</span>   <span class="kw">PRIMARY KEY</span>,
+    PATIENT_ID    <span class="dt">VARCHAR2(10)</span>   <span class="kw">NOT NULL</span>,
+    DOCTOR_NAME   <span class="dt">VARCHAR2(100)</span>  <span class="kw">NOT NULL</span>,
+    APPT_DATE     <span class="dt">DATE</span>           <span class="kw">NOT NULL</span>,
+    APPT_TIME     <span class="dt">VARCHAR2(10)</span>,
+    REASON        <span class="dt">VARCHAR2(500)</span>,
+    STATUS        <span class="dt">VARCHAR2(20)</span>   <span class="kw">DEFAULT</span> <span style="color:var(--sql-yellow)">'Scheduled'</span>
+                  <span class="kw">CHECK</span> (STATUS <span class="kw">IN</span> (<span style="color:var(--sql-yellow)">'Scheduled','Completed','Cancelled'</span>)),
+    CREATED_ON    <span class="dt">DATE</span>           <span class="kw">DEFAULT</span> SYSDATE,
+    <span class="kw">CONSTRAINT</span> fk_appt_patient
+        <span class="kw">FOREIGN KEY</span> (PATIENT_ID) <span class="kw">REFERENCES</span> PATIENTS(PATIENT_ID)
+);
+
+<span class="kw">CREATE TABLE</span> BILLS (
+    BILL_ID       <span class="dt">VARCHAR2(15)</span>   <span class="kw">PRIMARY KEY</span>,
+    PATIENT_ID    <span class="dt">VARCHAR2(10)</span>   <span class="kw">NOT NULL</span>,
+    SERVICE       <span class="dt">VARCHAR2(100)</span>  <span class="kw">NOT NULL</span>,
+    AMOUNT        <span class="dt">NUMBER(12,2)</span>   <span class="kw">NOT NULL</span>,
+    BILL_DATE     <span class="dt">DATE</span>           <span class="kw">DEFAULT</span> SYSDATE,
+    STATUS        <span class="dt">VARCHAR2(15)</span>   <span class="kw">DEFAULT</span> <span style="color:var(--sql-yellow)">'Pending'</span>
+                  <span class="kw">CHECK</span> (STATUS <span class="kw">IN</span> (<span style="color:var(--sql-yellow)">'Paid','Pending','Partial'</span>)),
+    NOTES         <span class="dt">VARCHAR2(500)</span>,
+    CREATED_ON    <span class="dt">DATE</span>           <span class="kw">DEFAULT</span> SYSDATE,
+    <span class="kw">CONSTRAINT</span> fk_bill_patient
+        <span class="kw">FOREIGN KEY</span> (PATIENT_ID) <span class="kw">REFERENCES</span> PATIENTS(PATIENT_ID)
+);</pre>
+          </div>
+        </div>
+
+        <!-- History -->
+        <div class="sql-tab-content" id="sqltab-history">
+          <div class="sql-log" id="sql-history" style="max-height:500px">
+            <div style="padding:20px;color:var(--muted);font-size:12px;font-family:'JetBrains Mono',monospace">No queries yet.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- Modal: Patient -->
+<div class="modal-backdrop" id="modal-patient">
+  <div class="modal">
+    <div class="modal-header"><span class="modal-title">Register New Patient</span><button class="modal-close" onclick="closeModal('modal-patient')">×</button></div>
+    <div class="form-grid">
+      <div class="form-group"><label>First Name</label><input id="p-fname" placeholder="John"/></div>
+      <div class="form-group"><label>Last Name</label><input id="p-lname" placeholder="Doe"/></div>
+      <div class="form-group"><label>Date of Birth</label><input id="p-dob" type="date"/></div>
+      <div class="form-group"><label>Gender</label><select id="p-gender"><option value="">Select</option><option>Male</option><option>Female</option><option>Other</option></select></div>
+      <div class="form-group"><label>Blood Type</label><select id="p-blood"><option value="">Select</option><option>A+</option><option>A-</option><option>B+</option><option>B-</option><option>O+</option><option>O-</option><option>AB+</option><option>AB-</option></select></div>
+      <div class="form-group"><label>Phone</label><input id="p-phone" placeholder="080xxxxxxxx"/></div>
+      <div class="form-group full"><label>Address</label><textarea id="p-address" placeholder="Home address..."></textarea></div>
+      <div class="form-actions">
+        <button class="btn btn-ghost" onclick="closeModal('modal-patient')">Cancel</button>
+        <button class="btn btn-primary" onclick="addPatient()">Register Patient</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Appointment -->
+<div class="modal-backdrop" id="modal-appointment">
+  <div class="modal">
+    <div class="modal-header"><span class="modal-title">Schedule Appointment</span><button class="modal-close" onclick="closeModal('modal-appointment')">×</button></div>
+    <div class="form-grid">
+      <div class="form-group"><label>Patient</label><select id="a-patient"><option value="">Select Patient</option></select></div>
+      <div class="form-group"><label>Doctor</label><input id="a-doctor" placeholder="Dr. Name"/></div>
+      <div class="form-group"><label>Date</label><input id="a-date" type="date"/></div>
+      <div class="form-group"><label>Time</label><input id="a-time" type="time"/></div>
+      <div class="form-group full"><label>Reason</label><textarea id="a-reason" placeholder="Reason for visit..."></textarea></div>
+      <div class="form-group"><label>Status</label><select id="a-status"><option>Scheduled</option><option>Completed</option><option>Cancelled</option></select></div>
+      <div class="form-actions">
+        <button class="btn btn-ghost" onclick="closeModal('modal-appointment')">Cancel</button>
+        <button class="btn btn-primary" onclick="addAppointment()">Schedule</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Bill -->
+<div class="modal-backdrop" id="modal-bill">
+  <div class="modal">
+    <div class="modal-header"><span class="modal-title">Create Invoice</span><button class="modal-close" onclick="closeModal('modal-bill')">×</button></div>
+    <div class="form-grid">
+      <div class="form-group"><label>Patient</label><select id="b-patient"><option value="">Select Patient</option></select></div>
+      <div class="form-group"><label>Service</label><select id="b-service"><option>Consultation</option><option>Lab Test</option><option>X-Ray</option><option>Surgery</option><option>Pharmacy</option><option>Emergency</option><option>Other</option></select></div>
+      <div class="form-group"><label>Amount (₦)</label><input id="b-amount" type="number" placeholder="5000"/></div>
+      <div class="form-group"><label>Date</label><input id="b-date" type="date"/></div>
+      <div class="form-group"><label>Payment Status</label><select id="b-status"><option>Pending</option><option>Paid</option><option>Partial</option></select></div>
+      <div class="form-group full"><label>Notes</label><textarea id="b-notes" placeholder="Additional info..."></textarea></div>
+      <div class="form-actions">
+        <button class="btn btn-ghost" onclick="closeModal('modal-bill')">Cancel</button>
+        <button class="btn btn-primary" onclick="addBill()">Create Invoice</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+// ══ Data Store ══
+let db = {
+  patients:     JSON.parse(localStorage.getItem('hms_patients')     || '[]'),
+  appointments: JSON.parse(localStorage.getItem('hms_appointments') || '[]'),
+  bills:        JSON.parse(localStorage.getItem('hms_bills')        || '[]'),
+};
+let counters = JSON.parse(localStorage.getItem('hms_counters') || '{"p":1,"a":1,"b":1}');
+let queryHistory = [];
+
+function save() {
+  localStorage.setItem('hms_patients',     JSON.stringify(db.patients));
+  localStorage.setItem('hms_appointments', JSON.stringify(db.appointments));
+  localStorage.setItem('hms_bills',        JSON.stringify(db.bills));
+  localStorage.setItem('hms_counters',     JSON.stringify(counters));
+}
+
+// ══ SQL Engine ══
+function executeSQL(raw) {
+  const q = raw.trim().replace(/\s+/g,' ').toUpperCase();
+  const orig = raw.trim();
+
+  // DESCRIBE
+  if (q.startsWith('DESC')) {
+    const tbl = q.split(' ')[1];
+    const schemas = {
+      PATIENTS:     [['PATIENT_ID','VARCHAR2(10)','PRIMARY KEY'],['FIRST_NAME','VARCHAR2(50)','NOT NULL'],['LAST_NAME','VARCHAR2(50)','NOT NULL'],['DATE_OF_BIRTH','DATE','NULL'],['GENDER','VARCHAR2(10)','NULL'],['BLOOD_TYPE','VARCHAR2(5)','NULL'],['PHONE','VARCHAR2(20)','NULL'],['ADDRESS','VARCHAR2(255)','NULL'],['REGISTERED_ON','DATE','DEFAULT SYSDATE']],
+      APPOINTMENTS: [['APPT_ID','VARCHAR2(10)','PRIMARY KEY'],['PATIENT_ID','VARCHAR2(10)','FK→PATIENTS'],['DOCTOR_NAME','VARCHAR2(100)','NOT NULL'],['APPT_DATE','DATE','NOT NULL'],['APPT_TIME','VARCHAR2(10)','NULL'],['REASON','VARCHAR2(500)','NULL'],['STATUS','VARCHAR2(20)','DEFAULT Scheduled'],['CREATED_ON','DATE','DEFAULT SYSDATE']],
+      BILLS:        [['BILL_ID','VARCHAR2(15)','PRIMARY KEY'],['PATIENT_ID','VARCHAR2(10)','FK→PATIENTS'],['SERVICE','VARCHAR2(100)','NOT NULL'],['AMOUNT','NUMBER(12,2)','NOT NULL'],['BILL_DATE','DATE','DEFAULT SYSDATE'],['STATUS','VARCHAR2(15)','DEFAULT Pending'],['NOTES','VARCHAR2(500)','NULL'],['CREATED_ON','DATE','DEFAULT SYSDATE']],
+    };
+    if (!schemas[tbl]) return { type:'err', msg:`Table '${tbl}' not found. Try: DESCRIBE PATIENTS` };
+    return { type:'rows', cols:['COLUMN_NAME','DATA_TYPE','NULLABLE/DEFAULT'], rows: schemas[tbl] };
+  }
+
+  // SELECT
+  if (q.startsWith('SELECT')) {
+    // COUNT
+    if (q.includes('COUNT(*)') && q.includes('FROM PATIENTS') && !q.includes('WHERE'))
+      return { type:'rows', cols:['TOTAL'], rows:[[db.patients.length]] };
+    if (q.includes('COUNT(*)') && q.includes('FROM APPOINTMENTS') && !q.includes('WHERE'))
+      return { type:'rows', cols:['TOTAL'], rows:[[db.appointments.length]] };
+    if (q.includes('COUNT(*)') && q.includes('FROM BILLS') && !q.includes('WHERE'))
+      return { type:'rows', cols:['TOTAL'], rows:[[db.bills.length]] };
+
+    // GROUP BY STATUS on BILLS
+    if (q.includes('GROUP BY STATUS') && q.includes('FROM BILLS')) {
+      const g = {};
+      db.bills.forEach(b => { if(!g[b.status]) g[b.status]={c:0,t:0}; g[b.status].c++; g[b.status].t+=b.amount; });
+      return { type:'rows', cols:['STATUS','COUNT','TOTAL_AMOUNT'], rows: Object.entries(g).map(([s,v])=>[s,v.c,'₦'+v.t.toLocaleString()]) };
+    }
+
+    // PATIENTS
+    if (q.includes('FROM PATIENTS')) {
+      let data = [...db.patients];
+      const wPid = orig.match(/PATIENT_ID\s*=\s*'([^']+)'/i);
+      if (wPid) data = data.filter(p => p.id === wPid[1]);
+      const wLike = orig.match(/LIKE\s+'%([^%']+)%'/i);
+      if (wLike) data = data.filter(p => p.name.toLowerCase().includes(wLike[1].toLowerCase()));
+      if (q.includes('ORDER BY')) data = data.slice().reverse();
+      return { type:'rows', cols:['PATIENT_ID','FIRST_NAME','LAST_NAME','DOB','GENDER','BLOOD_TYPE','PHONE','REGISTERED_ON'],
+        rows: data.map(p => [p.id, p.name.split(' ')[0], p.name.split(' ').slice(1).join(' ')||'-', p.dob||'NULL', p.gender||'-', p.blood||'-', p.phone||'-', p.registered]) };
+    }
+
+    // APPOINTMENTS
+    if (q.includes('FROM APPOINTMENTS')) {
+      let data = [...db.appointments];
+      if (q.includes("STATUS = 'SCHEDULED'")) data = data.filter(a => a.status === 'Scheduled');
+      if (q.includes("STATUS = 'COMPLETED'")) data = data.filter(a => a.status === 'Completed');
+      if (q.includes("STATUS = 'CANCELLED'")) data = data.filter(a => a.status === 'Cancelled');
+      if (q.includes('ORDER BY')) data = data.slice().reverse();
+      return { type:'rows', cols:['APPT_ID','PATIENT_ID','PATIENT_NAME','DOCTOR_NAME','APPT_DATE','TIME','STATUS'],
+        rows: data.map(a => [a.id, a.patientId, a.patientName, a.doctor, a.date, a.time||'-', a.status]) };
+    }
+
+    // BILLS
+    if (q.includes('FROM BILLS')) {
+      let data = [...db.bills];
+      if (q.includes("STATUS = 'PENDING'")) data = data.filter(b => b.status === 'Pending');
+      if (q.includes("STATUS = 'PAID'"))    data = data.filter(b => b.status === 'Paid');
+      if (q.includes("STATUS = 'PARTIAL'")) data = data.filter(b => b.status === 'Partial');
+      if (q.includes('ORDER BY')) data = data.slice().reverse();
+      return { type:'rows', cols:['BILL_ID','PATIENT_ID','PATIENT_NAME','SERVICE','AMOUNT','BILL_DATE','STATUS'],
+        rows: data.map(b => [b.id, b.patientId, b.patientName, b.service, '₦'+b.amount.toLocaleString(), b.date, b.status]) };
+    }
+    return { type:'err', msg:'Unknown table. Use: PATIENTS, APPOINTMENTS, or BILLS.' };
+  }
+
+  // UPDATE
+  if (q.startsWith('UPDATE')) {
+    const bm = orig.match(/UPDATE\s+BILLS\s+SET\s+STATUS\s*=\s*'([^']+)'\s+WHERE\s+BILL_ID\s*=\s*'([^']+)'/i);
+    if (bm) {
+      const rec = db.bills.find(b => b.id === bm[2]);
+      if (!rec) return { type:'err', msg:`BILL_ID '${bm[2]}' not found.` };
+      rec.status = bm[1]; save(); renderBills();
+      return { type:'ok', msg:`1 row updated. BILL_ID '${bm[2]}' → STATUS = '${bm[1]}'` };
+    }
+    const am = orig.match(/UPDATE\s+APPOINTMENTS\s+SET\s+STATUS\s*=\s*'([^']+)'\s+WHERE\s+APPT_ID\s*=\s*'([^']+)'/i);
+    if (am) {
+      const rec = db.appointments.find(a => a.id === am[2]);
+      if (!rec) return { type:'err', msg:`APPT_ID '${am[2]}' not found.` };
+      rec.status = am[1]; save(); renderAppointments();
+      return { type:'ok', msg:`1 row updated. APPT_ID '${am[2]}' → STATUS = '${am[1]}'` };
+    }
+    return { type:'err', msg:"UPDATE syntax:\n  UPDATE BILLS SET STATUS = 'Paid' WHERE BILL_ID = 'INV-0001'" };
+  }
+
+  // DELETE
+  if (q.startsWith('DELETE')) {
+    const pm = orig.match(/DELETE\s+FROM\s+PATIENTS\s+WHERE\s+PATIENT_ID\s*=\s*'([^']+)'/i);
+    if (pm) {
+      const before = db.patients.length;
+      db.patients = db.patients.filter(p => p.id !== pm[1]);
+      db.appointments = db.appointments.filter(a => a.patientId !== pm[1]);
+      db.bills = db.bills.filter(b => b.patientId !== pm[1]);
+      save(); renderPatients(); renderAppointments(); renderBills();
+      return { type:'ok', msg:`Deleted PATIENT '${pm[1]}' + cascaded to related records. (${before - db.patients.length} patient row removed)` };
+    }
+    const bm = orig.match(/DELETE\s+FROM\s+BILLS\s+WHERE\s+BILL_ID\s*=\s*'([^']+)'/i);
+    if (bm) {
+      const before = db.bills.length;
+      db.bills = db.bills.filter(b => b.id !== bm[1]);
+      save(); renderBills();
+      return { type:'ok', msg:`${before - db.bills.length} row deleted from BILLS.` };
+    }
+    return { type:'err', msg:"DELETE syntax:\n  DELETE FROM PATIENTS WHERE PATIENT_ID = 'P0001'" };
+  }
+
+  return { type:'err', msg:`Unsupported statement. Supported: SELECT · UPDATE · DELETE · DESCRIBE` };
+}
+
+function runQuery() {
+  const input = document.getElementById('sql-input').value.trim();
+  if (!input) return;
+  const ts = new Date().toLocaleTimeString();
+  const result = executeSQL(input);
+  renderLogEntry(document.getElementById('sql-log'), input, result, ts, true);
+  queryHistory.unshift({ input, result, ts });
+  renderHistoryLog();
+}
+
+function qry(q) {
+  document.getElementById('sql-input').value = q;
+  runQuery();
+}
+
+function renderLogEntry(container, input, result, ts, prepend) {
+  const div = document.createElement('div');
+  div.className = 'sql-log-entry ' + (result.type === 'err' ? 'err' : result.type === 'ok' ? 'ok' : 'info');
+  let body = '';
+  if (result.type === 'rows') {
+    if (!result.rows.length) {
+      body = '<div class="sql-log-ok" style="color:var(--muted)">0 rows returned.</div>';
+    } else {
+      body = `<div style="overflow-x:auto"><table class="sql-result-table"><thead><tr>${result.cols.map(c=>`<th>${c}</th>`).join('')}</tr></thead><tbody>`;
+      result.rows.forEach(r => { body += `<tr>${r.map(c=>`<td>${c??'NULL'}</td>`).join('')}</tr>`; });
+      body += `</tbody></table></div><div class="sql-rows-count">${result.rows.length} row(s) returned.</div>`;
+    }
+  } else if (result.type === 'ok') {
+    body = `<div class="sql-log-ok">✓ ${result.msg}</div>`;
+  } else {
+    body = `<div class="sql-log-err">✗ ERROR: ${result.msg}</div>`;
+  }
+  div.innerHTML = `<div class="sql-log-meta">${ts}</div><div class="sql-log-query">${esc(input)}</div>${body}`;
+  if (prepend) container.insertBefore(div, container.firstChild);
+  else container.appendChild(div);
+}
+
+function renderHistoryLog() {
+  const h = document.getElementById('sql-history');
+  h.innerHTML = '';
+  if (!queryHistory.length) { h.innerHTML = '<div style="padding:20px;color:var(--muted);font-size:12px;font-family:\'JetBrains Mono\',monospace">No queries yet.</div>'; return; }
+  queryHistory.forEach(e => renderLogEntry(h, e.input, e.result, e.ts, false));
+}
+
+function clearLog() {
+  const l = document.getElementById('sql-log');
+  l.innerHTML = '<div class="sql-log-entry info"><div class="sql-log-meta">System</div><div class="sql-log-ok">Log cleared.</div></div>';
+}
+
+function switchTab(name, el) {
+  document.querySelectorAll('.sql-tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.sql-tab-content').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('sqltab-' + name).classList.add('active');
+  if (name === 'history') renderHistoryLog();
+}
+
+document.addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && document.activeElement.id === 'sql-input') {
+    e.preventDefault(); runQuery();
+  }
+});
+
+function esc(t) { return t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+// ══ Patients ══
+function addPatient() {
+  const fn = document.getElementById('p-fname').value.trim();
+  const ln = document.getElementById('p-lname').value.trim();
+  if (!fn || !ln) { showToast('⚠️ First and Last name required'); return; }
+  const p = {
+    id: 'P' + String(counters.p++).padStart(4,'0'), name: fn+' '+ln,
+    dob: document.getElementById('p-dob').value, gender: document.getElementById('p-gender').value,
+    blood: document.getElementById('p-blood').value, phone: document.getElementById('p-phone').value,
+    address: document.getElementById('p-address').value, registered: new Date().toISOString().slice(0,10)
+  };
+  db.patients.push(p); save();
+  logSql(`INSERT INTO PATIENTS (PATIENT_ID, FIRST_NAME, LAST_NAME, DATE_OF_BIRTH, GENDER, BLOOD_TYPE, PHONE, ADDRESS)\nVALUES ('${p.id}', '${fn}', '${ln}', DATE '${p.dob||'NULL'}', '${p.gender}', '${p.blood}', '${p.phone}', '${p.address}');`, '1 row inserted into PATIENTS.');
+  closeModal('modal-patient'); clearForm(['p-fname','p-lname','p-dob','p-phone','p-address']);
+  renderPatients(); showToast('✅ Patient registered!');
+}
+
+function deletePatient(id) {
+  if (!confirm('Delete this patient and all related records?')) return;
+  db.patients = db.patients.filter(p => p.id !== id);
+  db.appointments = db.appointments.filter(a => a.patientId !== id);
+  db.bills = db.bills.filter(b => b.patientId !== id);
+  save();
+  logSql(`DELETE FROM BILLS WHERE PATIENT_ID = '${id}';\nDELETE FROM APPOINTMENTS WHERE PATIENT_ID = '${id}';\nDELETE FROM PATIENTS WHERE PATIENT_ID = '${id}';`, 'Cascade delete complete.');
+  renderPatients(); renderAppointments(); renderBills(); showToast('🗑️ Patient deleted');
+}
+
+function renderPatients() {
+  const tb = document.getElementById('patient-table');
+  if (!db.patients.length) { tb.innerHTML='<tr class="empty-row"><td colspan="7">No patients yet</td></tr>'; return; }
+  tb.innerHTML = db.patients.map(p=>`<tr>
+    <td><code style="color:var(--muted);font-size:11px">${p.id}</code></td>
+    <td><strong>${p.name}</strong></td><td>${calcAge(p.dob)}</td><td>${p.gender||'-'}</td>
+    <td><span class="tag tag-teal">${p.blood||'?'}</span></td><td>${p.phone||'-'}</td>
+    <td><button class="btn btn-sm btn-danger" onclick="deletePatient('${p.id}')">Delete</button></td>
+  </tr>`).join('');
+}
+
+// ══ Appointments ══
+function addAppointment() {
+  const pid = document.getElementById('a-patient').value;
+  const doc = document.getElementById('a-doctor').value.trim();
+  const date = document.getElementById('a-date').value;
+  if (!pid || !doc || !date) { showToast('⚠️ Patient, Doctor and Date required'); return; }
+  const patient = db.patients.find(p => p.id === pid);
+  const a = {
+    id: 'A' + String(counters.a++).padStart(4,'0'), patientId: pid, patientName: patient.name,
+    doctor: doc, date, time: document.getElementById('a-time').value,
+    reason: document.getElementById('a-reason').value, status: document.getElementById('a-status').value
+  };
+  db.appointments.push(a); save();
+  logSql(`INSERT INTO APPOINTMENTS (APPT_ID, PATIENT_ID, DOCTOR_NAME, APPT_DATE, APPT_TIME, REASON, STATUS)\nVALUES ('${a.id}', '${pid}', '${doc}', DATE '${date}', '${a.time}', '${a.reason}', '${a.status}');`, '1 row inserted into APPOINTMENTS.');
+  closeModal('modal-appointment'); clearForm(['a-doctor','a-date','a-time','a-reason']);
+  renderAppointments(); showToast('✅ Appointment scheduled!');
+}
+
+function deleteAppointment(id) {
+  if (!confirm('Delete this appointment?')) return;
+  db.appointments = db.appointments.filter(a => a.id !== id); save();
+  logSql(`DELETE FROM APPOINTMENTS WHERE APPT_ID = '${id}';`, '1 row deleted.');
+  renderAppointments(); showToast('🗑️ Appointment removed');
+}
+
+function renderAppointments() {
+  const tb = document.getElementById('appointment-table');
+  if (!db.appointments.length) { tb.innerHTML='<tr class="empty-row"><td colspan="7">No appointments yet</td></tr>'; return; }
+  tb.innerHTML = db.appointments.map(a=>`<tr>
+    <td><code style="color:var(--muted);font-size:11px">${a.id}</code></td>
+    <td>${a.patientName}</td><td>${a.doctor}</td>
+    <td>${a.date}${a.time?' · '+a.time:''}</td>
+    <td>${a.reason||'-'}</td><td>${tag(a.status)}</td>
+    <td><button class="btn btn-sm btn-danger" onclick="deleteAppointment('${a.id}')">Delete</button></td>
+  </tr>`).join('');
+}
+
+// ══ Billing ══
+function addBill() {
+  const pid = document.getElementById('b-patient').value;
+  const amt = document.getElementById('b-amount').value;
+  if (!pid || !amt) { showToast('⚠️ Patient and Amount required'); return; }
+  const patient = db.patients.find(p => p.id === pid);
+  const b = {
+    id: 'INV-' + String(counters.b++).padStart(4,'0'), patientId: pid, patientName: patient.name,
+    service: document.getElementById('b-service').value, amount: parseFloat(amt),
+    date: document.getElementById('b-date').value || new Date().toISOString().slice(0,10),
+    status: document.getElementById('b-status').value, notes: document.getElementById('b-notes').value
+  };
+  db.bills.push(b); save();
+  logSql(`INSERT INTO BILLS (BILL_ID, PATIENT_ID, SERVICE, AMOUNT, BILL_DATE, STATUS, NOTES)\nVALUES ('${b.id}', '${pid}', '${b.service}', ${b.amount}, DATE '${b.date}', '${b.status}', '${b.notes||'NULL'}');`, '1 row inserted into BILLS.');
+  closeModal('modal-bill'); clearForm(['b-amount','b-notes','b-date']);
+  renderBills(); showToast('✅ Invoice created!');
+}
+
+function deleteBill(id) {
+  if (!confirm('Delete this invoice?')) return;
+  db.bills = db.bills.filter(b => b.id !== id); save();
+  logSql(`DELETE FROM BILLS WHERE BILL_ID = '${id}';`, '1 row deleted from BILLS.');
+  renderBills(); showToast('🗑️ Invoice deleted');
+}
+
+function renderBills() {
+  const tb = document.getElementById('bill-table');
+  if (!db.bills.length) { tb.innerHTML='<tr class="empty-row"><td colspan="7">No invoices yet</td></tr>'; return; }
+  tb.innerHTML = db.bills.map(b=>`<tr>
+    <td><code style="color:var(--muted);font-size:11px">${b.id}</code></td>
+    <td>${b.patientName}</td><td>${b.service}</td>
+    <td>₦${b.amount.toLocaleString()}</td><td>${b.date}</td><td>${tag(b.status)}</td>
+    <td><button class="btn btn-sm btn-danger" onclick="deleteBill('${b.id}')">Delete</button></td>
+  </tr>`).join('');
+}
+
+// ══ Dashboard ══
+function renderDashboard() {
+  const today = new Date().toISOString().slice(0,10);
+  document.getElementById('stat-patients').textContent = db.patients.length;
+  document.getElementById('stat-appointments').textContent = db.appointments.filter(a=>a.date===today).length;
+  const rev = db.bills.filter(b=>b.status==='Paid').reduce((s,b)=>s+b.amount,0);
+  document.getElementById('stat-revenue').textContent = '₦'+rev.toLocaleString();
+  const dp = document.getElementById('dash-patients');
+  dp.innerHTML = db.patients.length ? db.patients.slice(-5).reverse().map(p=>
+    `<tr><td>${p.name}</td><td><span class="tag tag-teal">${p.blood||'?'}</span></td><td>${p.registered}</td></tr>`
+  ).join('') : '<tr class="empty-row"><td colspan="3">No patients yet</td></tr>';
+  const da = document.getElementById('dash-appointments');
+  da.innerHTML = db.appointments.length ? db.appointments.slice(-5).reverse().map(a=>
+    `<tr><td>${a.patientName}</td><td>${a.date}</td><td>${tag(a.status)}</td></tr>`
+  ).join('') : '<tr class="empty-row"><td colspan="3">No appointments yet</td></tr>';
+}
+
+// ══ Helpers ══
+function logSql(sql, msg) {
+  const ts = new Date().toLocaleTimeString();
+  queryHistory.unshift({ input: sql, result: { type:'ok', msg }, ts });
+}
+function calcAge(dob) { if(!dob) return '-'; return Math.floor((Date.now()-new Date(dob))/(1000*60*60*24*365)); }
+const tagMap = { 'Scheduled':'tag-blue','Completed':'tag-green','Cancelled':'tag-red','Paid':'tag-green','Pending':'tag-yellow','Partial':'tag-teal' };
+function tag(s) { return `<span class="tag ${tagMap[s]||'tag-blue'}">${s}</span>`; }
+function showToast(msg) { const t=document.getElementById('toast'); t.textContent=msg; t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),2500); }
+function openModal(id) { document.getElementById(id).classList.add('open'); populatePatientSelects(); }
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+function populatePatientSelects() {
+  ['a-patient','b-patient'].forEach(id => {
+    const sel = document.getElementById(id);
+    sel.innerHTML = '<option value="">Select Patient</option>' + db.patients.map(p=>`<option value="${p.id}">${p.name} (${p.id})</option>`).join('');
+  });
+}
+function clearForm(ids) { ids.forEach(id => { const el=document.getElementById(id); if(el) el.value=''; }); }
+function showPage(name, el) {
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  document.getElementById('page-'+name).classList.add('active');
+  el.classList.add('active');
+  document.getElementById('page-title').textContent = el.textContent.trim();
+  if(name==='dashboard') renderDashboard();
+}
+document.querySelectorAll('.modal-backdrop').forEach(m=>m.addEventListener('click',e=>{if(e.target===m)m.classList.remove('open');}));
+
+// ── Init ──
+document.getElementById('current-date').textContent = new Date().toDateString();
+renderPatients(); renderAppointments(); renderBills(); renderDashboard();
+</script>
+</body>
+</html>
